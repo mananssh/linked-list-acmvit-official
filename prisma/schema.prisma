@@ -1,0 +1,140 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "cockroachdb"
+  url      = env("DATABASE_URL")
+}
+ 
+model User {
+  id            String          @id @default(cuid())
+  name          String?
+  email         String          @unique
+  emailVerified DateTime?
+  image         String?
+  accounts      Account[]
+  sessions      Session[]
+  // Optional for WebAuthn support
+  Authenticator Authenticator[]
+ 
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+ 
+model Account {
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+ 
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+ 
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+ 
+  @@id([provider, providerAccountId])
+}
+ 
+model Session {
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+ 
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+ 
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+ 
+  @@id([identifier, token])
+}
+ 
+// Optional for WebAuthn support
+model Authenticator {
+  credentialID         String  @unique
+  userId               String
+  providerAccountId    String
+  credentialPublicKey  String
+  counter              Int
+  credentialDeviceType String
+  credentialBackedUp   Boolean
+  transports           String?
+ 
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+ 
+  @@id([userId, credentialID])
+}
+
+model Person {
+  id                   String   @id @default(uuid())
+  name                 String
+  nickname             String?
+  email                String?  @unique
+  profileImages        String[] // Array of image URLs for random DPs
+  mainCharacterCount   Int      @default(0)
+  sideCharacterCount   Int      @default(0)
+  bio                  String?
+  graduationYear       Int?
+  major                String?
+  position             String?  // Current position in chapter
+  isActive             Boolean  @default(true)
+  funFacts             String[]
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  // Relations
+  mainCharacterEvents  Event[]  @relation("MainCharacter")
+  sideCharacterEvents  EventSideCharacter[]
+
+  @@map("people")
+}
+
+model Event {
+  id              String   @id @default(uuid())
+  title           String
+  description     String
+  mainCharacterId String
+  eventDate       DateTime?
+  location        String?
+  eventType       String?  // meeting, social, competition, etc.
+  mood            String?  // funny, epic, embarrassing, heartwarming, etc.
+  impactLevel     Int?     // 1-5 scale
+  images          String[]
+  tags            String[]
+  isFeatured      Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  mainCharacter   Person   @relation("MainCharacter", fields: [mainCharacterId], references: [id], onDelete: Cascade)
+  sideCharacters  EventSideCharacter[]
+
+  @@map("events")
+}
+
+model EventSideCharacter {
+  id       String @id @default(uuid())
+  eventId  String
+  personId String
+  role     String? // Specific role they played in the event
+  createdAt DateTime @default(now())
+
+  // Relations
+  event    Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  person   Person @relation(fields: [personId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, personId])
+  @@map("event_side_characters")
+}
